@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Presentation\Http\GraphQL;
+
+use App\Application\CountEvents\CountEvents;
+use App\Application\CountEvents\ReadModel\CountQuery;
+use App\Application\ListEvents\ListEvents;
+use App\Application\ListEvents\ReadModel\EventFilter;
+use App\Application\ListEvents\ReadModel\EventsQuery;
+use App\Application\ListEvents\ReadModel\ListedEvent;
+use App\Application\ListEvents\ReadModel\Order;
+use App\Application\ShowActivity\ReadModel\ActivityQuery;
+use App\Application\ShowActivity\ReadModel\ServiceActivity;
+use App\Application\ShowActivity\ShowActivity;
+use App\Domain\BindingPattern;
+use App\Domain\InvalidPattern;
+use App\Domain\Outcome;
+use DateTimeImmutable;
+use DateTimeZone;
+use GraphQL\Error\UserError;
+use RuntimeException;
+use Safe\Exceptions\UrlException;
+use Tkotosz\GraphQLFederation\Subgraph;
+use Turnout\Pipeline\BrokenPipe;
+use Turnout\Pipelines;
+
+use function Safe\base64_decode;
+use function Safe\file_get_contents;
+
+/**
+ * The admin GraphQL subgraph (`schema/admin.graphql`, a Federation v2 subgraph): each field that
+ * needs one resolved by running a use case. A store that is down (a `BrokenPipe`) is a GraphQL
+ * error, and so is an argument that can't be read (a query has no `userErrors`). The cursor is the
+ * event's place in the order of arrival, base64-encoded: opaque to clients.
+ */
+final class AdminSubgraph
+{
+    private const int MOST = 200;
+    private const int A_DAY = 1440;
+
+    private ?Subgraph $subgraph = null;
+
+    public function __construct(private readonly Pipelines $pipelines)
+    {
+    }
+
+    public function subgraph(): Subgraph
+    {
+        return $this->subgraph ??= new Subgraph(
+            sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
+            resolvers: [
+                'Query.journalEvents' => fn (mixed $root, array $args): array => $this->events($args),
+                'Query.journalActivity' => fn (mixed $root, array $args): array => $this->activity($args),
+            ],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function events(array $args): array
+    {
+        $filter = self::filter(is_array($args['filter'] ?? null) ? $args['filter'] : []);
+        $page = $this->pipelines->run(ListEvents::class, new EventsQuery(
+            $filter,
+            ($args['order'] ?? null) === 'OLDEST_FIRST' ? Order::OldestFirst : Order::NewestFirst,
+            max(1, min(self::MOST, is_int($args['first'] ?? null) ? $args['first'] : 50)),
+            self::position($args['after'] ?? null),
+        ));
+        if ($page instanceof BrokenPipe) {
+            throw new RuntimeException('The journal could not be read', 0, $page->exception);
+        }
+        $last = $page->events === [] ? null : $page->events[count($page->events) - 1];
+
+        return [
+            'nodes' => array_map(self::event(...), $page->events),
+            'pageInfo' => [
+                'hasNextPage' => $page->hasNextPage,
+                'endCursor' => $last === null ? null : self::cursor($last->position),
+            ],
+            // called only when the query asks for it
+            'totalCount' => fn (): int => $this->count($filter),
+        ];
+    }
+
+    private function count(EventFilter $filter): int
+    {
+        $counted = $this->pipelines->run(CountEvents::class, new CountQuery($filter));
+        if ($counted instanceof BrokenPipe) {
+            throw new RuntimeException('The journal could not be read', 0, $counted->exception);
+        }
+
+        return $counted->count;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function activity(array $args): array
+    {
+        $minutes = max(1, min(self::A_DAY, is_int($args['minutes'] ?? null) ? $args['minutes'] : 10));
+        $activity = $this->pipelines->run(ShowActivity::class, new ActivityQuery($minutes));
+        if ($activity instanceof BrokenPipe) {
+            throw new RuntimeException('The activity could not be read', 0, $activity->exception);
+        }
+
+        return [
+            'since' => self::time($activity->since),
+            'services' => array_map(static fn (ServiceActivity $service): array => [
+                'service' => $service->service,
+                'sent' => $service->sent,
+                'received' => $service->received,
+                'failed' => $service->failed,
+                'lastSentAt' => $service->lastSentAt === null ? null : self::time($service->lastSentAt),
+            ], $activity->services),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function event(ListedEvent $listed): array
+    {
+        $event = $listed->event;
+
+        return [
+            'id' => $event->id,
+            'cursor' => self::cursor($listed->position),
+            'source' => $event->source,
+            'type' => $event->type->asString(),
+            'subject' => $event->subject,
+            'time' => self::time($event->time),
+            'recordedAt' => self::time($event->recordedAt),
+            'outcome' => $event->outcome->value,
+            'receivedBy' => $listed->receivedBy,
+            'traceId' => $event->traceId,
+            'correlationId' => $event->correlationId,
+        ];
+    }
+
+    /** @param array<array-key, mixed> $filter */
+    private static function filter(array $filter): EventFilter
+    {
+        return new EventFilter(
+            self::strings($filter['sources'] ?? null),
+            self::patterns($filter['types'] ?? null),
+            self::patterns($filter['exceptTypes'] ?? null) ?? [],
+            is_string($filter['subject'] ?? null) ? $filter['subject'] : null,
+            is_string($filter['traceId'] ?? null) ? $filter['traceId'] : null,
+            is_string($filter['outcome'] ?? null) ? Outcome::from($filter['outcome']) : null,
+        );
+    }
+
+    /** @return list<BindingPattern>|null */
+    private static function patterns(mixed $value): ?array
+    {
+        $strings = self::strings($value);
+
+        return $strings === null ? null : array_map(static function (string $string): BindingPattern {
+            $pattern = BindingPattern::from($string);
+
+            return $pattern instanceof InvalidPattern
+                ? throw new UserError("\"$string\" is not an event type or a pattern of them")
+                : $pattern;
+        }, $strings);
+    }
+
+    /** @return list<string>|null */
+    private static function strings(mixed $value): ?array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_string(...))) : null;
+    }
+
+    private static function cursor(int $position): string
+    {
+        return base64_encode((string) $position);
+    }
+
+    private static function position(mixed $cursor): ?int
+    {
+        if (!is_string($cursor)) {
+            return null;
+        }
+        try {
+            $position = base64_decode($cursor, true);
+        } catch (UrlException) {
+            $position = '';
+        }
+
+        // longer digits would not fit the number a position is
+        return ctype_digit($position) && strlen($position) <= 18
+            ? (int) $position
+            : throw new UserError('`after` is not a cursor of the journal');
+    }
+
+    private static function time(DateTimeImmutable $time): string
+    {
+        return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
+    }
+}
