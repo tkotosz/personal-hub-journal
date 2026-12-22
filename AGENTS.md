@@ -10,6 +10,9 @@ pdo_pgsql, opentelemetry).
   read (whether a run failed), and nothing of it is stored. Keep it so: events may be personal.
 - It listens to every event and announces none: no outbox, no publishing. An event it recorded
   about events would be recorded too, without end.
+- The alerts are Grafana's, never worked out here: a new kind of problem is a new rule in personal-hub's
+  `infra/grafana/`, with the labels the README names. A silence is not an "all right": whatever makes an
+  answer doubtful is a `NoAnswer` (`GrafanaAlerts`). The token travels in a header and is never logged.
 - About 20,000 events a day arrive, so an event handled writes no log line and opens no span, and
   a round of the worker takes up to 500.
 

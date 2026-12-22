@@ -6,10 +6,15 @@ namespace App\Tests;
 
 use App\Application\ListEvents\ReadModel\JournalView;
 use App\Application\ShowActivity\ReadModel\ActivityView;
+use App\Application\ShowServices\ReadModel\ProblemsView;
+use App\Domain\Alerts;
 use App\Domain\Catalog;
 use App\Domain\Journal;
+use App\Domain\Problems;
+use App\Infrastructure\InMemory\InMemoryAlerts;
 use App\Infrastructure\InMemory\InMemoryCatalog;
 use App\Infrastructure\InMemory\InMemoryJournal;
+use App\Infrastructure\InMemory\InMemoryProblems;
 use App\Tests\Support\FixedClock;
 use PDO;
 use Psr\Clock\ClockInterface;
@@ -21,7 +26,8 @@ use Turnout\Trace\Traces;
 
 /**
  * The application's own container (config/services.php, as the kernel boots it) with the in-memory
- * journal and catalog in place of PostgreSQL and the platform's file, a fixed clock, and an SQLite
+ * journal, problems, alerts and catalog in place of PostgreSQL, Grafana and the platform's file, a
+ * fixed clock, and an SQLite
  * database in memory for what only asks whether the database answers (health): what the
  * application tests (Behat calls `create()` for each scenario, behat.php), the port tests and the
  * end-to-end tests run on. No broker: nothing here takes events from one.
@@ -43,12 +49,18 @@ final class TestContainer
     {
         $journal = new InMemoryJournal();
         $catalog = new InMemoryCatalog();
+        $problems = new InMemoryProblems();
+        $alerts = new InMemoryAlerts();
         $clock = new FixedClock();
 
         return Kernel::boot(dirname(__DIR__), [
             Journal::class => $journal,
             JournalView::class => $journal,
             ActivityView::class => $journal,
+            Problems::class => $problems,
+            ProblemsView::class => $problems,
+            InMemoryAlerts::class => $alerts,
+            Alerts::class => $alerts,
             InMemoryCatalog::class => $catalog,
             Catalog::class => $catalog,
             FixedClock::class => $clock,

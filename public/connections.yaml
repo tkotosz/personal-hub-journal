@@ -1,0 +1,14 @@
+# What the journal needs of personal-hub's connections service (its contract/connections.md): the
+# address of the platform's Grafana and a token that can only read, so the journal can ask it once a
+# minute which alerts fire (`serviceStates`).
+uses:
+  grafana: {}
+providers:
+  grafana:
+    name: Grafana (read only)
+    kind: fields
+    fields:
+      # https://<name>.grafana.net
+      - { name: url, label: Address, secret: false }
+      # Administration, Users and access, Service accounts: one with the role Viewer, and a token for it
+      - { name: token, label: Service account token, secret: true }

@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Tests\Application\AlertsContext;
+use App\Tests\Application\CheckServicesContext;
 use App\Tests\Application\CountEventsContext;
 use App\Tests\Application\EventsContext;
 use App\Tests\Application\ListEventsContext;
+use App\Tests\Application\ListPastProblemsContext;
 use App\Tests\Application\PurgeEventsContext;
 use App\Tests\Application\RecordEventContext;
 use App\Tests\Application\ShowActivityContext;
+use App\Tests\Application\ShowServicesContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -25,11 +29,15 @@ return new Config()->withProfile(
             'autowire' => true,
         ])->withContexts(
             EventsContext::class,
+            AlertsContext::class,
             RecordEventContext::class,
             ListEventsContext::class,
             CountEventsContext::class,
             ShowActivityContext::class,
             PurgeEventsContext::class,
+            CheckServicesContext::class,
+            ShowServicesContext::class,
+            ListPastProblemsContext::class,
         ),
     ),
 );

@@ -25,12 +25,15 @@ use Turnout\Pipeline\Effects;
 use Turnout\Pipeline\Stop;
 use Turnout\Pipelines;
 
+use function Safe\hrtime;
+
 /**
  * The worker's rounds, until asked to stop: the events waiting on the service's queue recorded. A
  * round asks the database first and is skipped while it does not answer, so a database restarting
  * keeps no failed run. A round that fails is logged and the next one tries again. After each round
  * it reports, so a stop (Ctrl+C, SIGTERM from `docker stop`) ends it between rounds. Its scheduled
- * job, once a day and at the start: old events removed.
+ * jobs: once a minute the platform's alerts read (AlertChecks); once a day and at the start, old events
+ * removed.
  */
 final readonly class Work
 {
@@ -53,6 +56,7 @@ final readonly class Work
         $consumer = new AmqpConsumer($this->channel, Subscriptions::QUEUE, Subscriptions::PATTERNS);
         $failed = new FailedRounds();
         $purgedOn = null;
+        $alerts = new AlertChecks($this->pipelines, $this->logger);
         for ($round = 1;; ++$round) {
             $handled = $this->onRootContext(fn (): ?int => $this->round($consumer));
             if ($handled === null && $failed->oneMore()) {
@@ -71,6 +75,7 @@ final readonly class Work
                 if ($purgedOn !== $today && $this->onRootContext($this->purge(...))) {
                     $purgedOn = $today;
                 }
+                $this->onRootContext(static fn () => $alerts->whenDue(hrtime()[0]));
             }
             if ($input->once || (yield from Ask::for(new Round($round, $handled ?? 0))) instanceof Stop) {
                 return Outcome::text()->with(Tone::Note, "Stopped after $round rounds");
