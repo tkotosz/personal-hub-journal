@@ -46,24 +46,39 @@ did, what failed and what led to what. Built with the
 
 The journal announces no events of its own.
 
-## Running it
-
-A platform service: personal-hub's core `compose.yaml` runs it from the pinned image
-`tkotosz/personal-hub-journal:<version>`, its settings (`DATABASE_URL`, `MESSAGE_BROKER_URL`, `SERVICE_TOKEN`) from
-personal-hub's `bin/platform-services`.
+## Checking it
 
 ```sh
 make test      # Behat and PHPUnit on their own, with a PostgreSQL of their own (compose.test.yaml)
 make lint      # PHPStan (level max, the layers) and PHPCS
-make image     # the release image, tkotosz/personal-hub-journal:<VERSION>, built locally
-make dev       # this checkout's build in personal-hub's running platform; make dev-stop goes back
 ```
+
+## The image
+
+`tkotosz/personal-hub-journal:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`, `/health`, `/metrics`.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
+| `MESSAGE_BROKER_URL` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f` |
+| `SERVICE_TOKEN` | Its identity towards the hub's connections service |
+| `CONNECTIONS_URL` | That service, default `http://connections:8080` |
+| `CATALOG_FILE` | The hub's catalog of services and their events, mounted read-only; default `/catalog/services.json` |
+| `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
+
+| Command | When |
+|---|---|
+| (the image's own) | The HTTP server |
+| `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout worker:run` | Always running: takes every event, runs the scheduled jobs |
+
+It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `journal-traces` on the hub.
 
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver, the event handler
 or a scheduled job) is kept as a file in `var/traces/`, on the volume `journal-traces`
-(personal-hub's `compose.yaml`, on all three containers; it lasts across deploys). Only the failed
+(personal-hub's `services/journal.yaml`, on all three containers; it lasts across deploys). Only the failed
 runs, without values (requests and data may be personal): what ran, on which rail, how long, and
 what threw where. At most 200 a pipeline, the oldest removed first. The tests keep none.
 
