@@ -6,14 +6,16 @@ did, what failed and what led to what. Built with the
 [Turnout](https://turnout.readthedocs.io/) framework.
 
 - **Every event is recorded once** (the queue `journal`, bound to `#`): its type, who announced
-  it, when, the thing it was about, whether it tells of a failure, and its trace. What the event
-  says beyond that is not kept.
+  it, who did it, when, the thing it was about, whether it tells of a failure, and its trace. What the
+  event says beyond that is not kept.
+- **Who did it** is the event's `actor`: `owner`, `system`, `automations`, or an agent such as
+  `claude`. Not every event names someone; the journal guesses nobody.
 - **A failure** is an event whose type ends in `.failed`, or one whose data has the status
   `FAILED` or `TIMED_OUT`.
 - **Admin GraphQL** at `/graphql/admin` (never public, `schema/admin.graphql`):
   - `journalEvents(first, after, order, filter)`: the events in the order they arrived, newest or
     oldest first, filtered by service, type (patterns as in RabbitMQ: `*` is one word, `#` any
-    number), subject, chain (`traceId`) and outcome; each with the services that received it.
+    number), subject, chain (`traceId`), outcome and who did it (`actors`); each with the services that received it.
   - `journalActivity(minutes)`: per service, how many events it sent and received in the last
     minutes, and how many told of a failure.
 - **Who received an event** comes from the platform's catalog of running services

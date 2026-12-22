@@ -31,14 +31,20 @@ final class RecordEventContext implements Context
     #[When(':service announces :type about :subject')]
     public function announces(string $service, string $type, string $subject): void
     {
-        $this->arrives(new ArrivedEvent('arrived-1', $service, $type, $subject, null, null, null, null));
+        $this->arrives(new ArrivedEvent('arrived-1', $service, $type, $subject, null, null, null, null, null));
+    }
+
+    #[When(':service announces :type done by :actor')]
+    public function announcesDoneBy(string $service, string $type, string $actor): void
+    {
+        $this->arrives(new ArrivedEvent('arrived-1', $service, $type, null, null, null, null, null, $actor));
     }
 
     #[When(':service announces :type with the status :status')]
     public function announcesAStatus(string $service, string $type, string $status): void
     {
         $status = $status === '' ? null : $status;
-        $this->arrives(new ArrivedEvent('arrived-1', $service, $type, null, null, $status, null, null));
+        $this->arrives(new ArrivedEvent('arrived-1', $service, $type, null, null, $status, null, null, null));
     }
 
     #[When('the same event arrives again')]
@@ -51,6 +57,7 @@ final class RecordEventContext implements Context
             $kept->type->asString(),
             $kept->subject,
             $kept->time,
+            null,
             null,
             null,
             null,

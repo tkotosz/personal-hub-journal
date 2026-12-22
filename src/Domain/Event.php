@@ -19,6 +19,7 @@ final readonly class Event
      * @param DateTimeImmutable $time when it happened, as the sender says
      * @param string|null $correlationId the request it came from, as in the services' log lines
      * @param string|null $traceId the trace it belongs to: the events of one chain share it
+     * @param string|null $actor who did it, as the sender says: `owner`, an agent, a service, or `system`
      * @param DateTimeImmutable $recordedAt when the journal took it
      */
     public function __construct(
@@ -30,6 +31,7 @@ final readonly class Event
         public Outcome $outcome,
         public ?string $correlationId,
         public ?string $traceId,
+        public ?string $actor,
         public DateTimeImmutable $recordedAt,
     ) {
     }

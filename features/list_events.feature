@@ -7,6 +7,7 @@ Feature: List the events
     - Events are listed in the order they arrived, newest first unless asked the other way.
     - Oldest first, going on from an event gives what came since: how the journal is followed live.
     - Each event names the services that listen to it now, but not one that listens to every event.
+    - Each event says who did it, when its sender named someone.
     - A type may be asked for with "*" for any one word and "#" for any number of words.
 
   Background:
@@ -58,3 +59,10 @@ Feature: List the events
     And wornways announced "wornways.video.rendered" in the chain "c1"
     When the owner lists the chain "c1"
     Then the events are "wornways.video.rendered, activities.activity.imported"
+
+  Scenario: What one of them did
+    Given brain announced "brain.memory.changed" done by "claude"
+    And brain announced "brain.memory.deleted" done by "owner"
+    When the owner lists what "claude" did
+    Then the events are "brain.memory.changed"
+    And it was done by "claude"

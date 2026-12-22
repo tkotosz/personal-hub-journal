@@ -19,6 +19,7 @@ final readonly class ArrivedEvent
         public ?string $status,
         public ?string $correlationId,
         public ?string $traceId,
+        public ?string $actor,
     ) {
     }
 }

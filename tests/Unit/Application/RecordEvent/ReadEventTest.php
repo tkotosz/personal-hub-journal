@@ -25,7 +25,10 @@ final class ReadEventTest extends TestCase
         self::assertInstanceOf(Event::class, $event);
         self::assertEquals($time, $event->time);
         self::assertEquals(new FixedClock()->now, $event->recordedAt);
-        self::assertSame(['report', 'c1', 't1'], [$event->subject, $event->correlationId, $event->traceId]);
+        self::assertSame(
+            ['report', 'c1', 't1', 'claude'],
+            [$event->subject, $event->correlationId, $event->traceId, $event->actor],
+        );
     }
 
     public function testWithoutATimeItHappenedAsItArrived(): void
@@ -56,6 +59,6 @@ final class ReadEventTest extends TestCase
 
     private static function arrived(string $id, string $source, ?DateTimeImmutable $time): ArrivedEvent
     {
-        return new ArrivedEvent($id, $source, 'files.file.created', 'report', $time, null, 'c1', 't1');
+        return new ArrivedEvent($id, $source, 'files.file.created', 'report', $time, null, 'c1', 't1', 'claude');
     }
 }
