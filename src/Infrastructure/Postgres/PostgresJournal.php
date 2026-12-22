@@ -60,6 +60,16 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
         return $this->run('DELETE FROM events WHERE recorded_at < ?', [$time->format(self::TIME)])->rowCount();
     }
 
+    public function removeSuccessfulRecordedBefore(array $types, DateTimeImmutable $time): int
+    {
+        [$conditions, $values] = self::where(new EventFilter(null, $types, [], null, null, Outcome::Ok));
+
+        return $this->run(
+            'DELETE FROM events' . self::conditions(['recorded_at < ?', ...$conditions]),
+            [$time->format(self::TIME), ...$values],
+        )->rowCount();
+    }
+
     public function find(EventFilter $filter, Order $order, ?int $after, int $most): array
     {
         [$conditions, $values] = self::where($filter);

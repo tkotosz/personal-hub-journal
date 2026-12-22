@@ -27,6 +27,7 @@ final class TestEvent
         DateTimeImmutable $at,
         ?string $traceId = null,
         ?string $id = null,
+        ?string $status = null,
     ): Event {
         $read = EventType::from($type);
         if (!$read instanceof EventType || $source === '') {
@@ -39,7 +40,7 @@ final class TestEvent
             $read,
             $subject,
             $at,
-            Outcome::of($read, null),
+            Outcome::of($read, $status),
             null,
             $traceId,
             $at,

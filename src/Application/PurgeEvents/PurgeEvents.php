@@ -10,7 +10,7 @@ use App\Application\PurgeEvents\Data\PurgeRequest;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case the worker runs once a day: events older than 30 days removed. */
+/** The use case the worker runs once a day: events older than 30 days removed, routine ones after one. */
 final readonly class PurgeEvents
 {
     /** @return Pipeline<PurgeRequest, Purged, BrokenPipe> */

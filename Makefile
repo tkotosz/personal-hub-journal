@@ -6,7 +6,7 @@ PLATFORM_DIR ?= ../personal-hub
 IMAGE := tkotosz/personal-hub-journal
 # This repository's release: personal-hub's compose.yaml pins tkotosz/personal-hub-journal:<VERSION>
 # (a release: bump it, tag vVERSION, push; the image workflow publishes it).
-VERSION := 0.1.0
+VERSION := 0.2.0
 PLATFORM := docker compose --project-directory $(PLATFORM_DIR) -f $(PLATFORM_DIR)/compose.yaml
 CONTAINERS := journal-migrate journal journal-worker
 TEST := docker compose -f compose.test.yaml

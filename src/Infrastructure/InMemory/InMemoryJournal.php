@@ -10,6 +10,7 @@ use App\Application\ListEvents\ReadModel\KeptEvent;
 use App\Application\ListEvents\ReadModel\Order;
 use App\Application\ShowActivity\ReadModel\ActivityView;
 use App\Application\ShowActivity\ReadModel\TypeActivity;
+use App\Domain\BindingPattern;
 use App\Domain\Event;
 use App\Domain\Journal;
 use App\Domain\Outcome;
@@ -39,6 +40,16 @@ final class InMemoryJournal implements Journal, JournalView, ActivityView
     {
         $before = count($this->events);
         $this->events = array_filter($this->events, static fn (Event $event): bool => $event->recordedAt >= $time);
+
+        return $before - count($this->events);
+    }
+
+    public function removeSuccessfulRecordedBefore(array $types, DateTimeImmutable $time): int
+    {
+        $before = count($this->events);
+        $this->events = array_filter($this->events, static fn (Event $event): bool => $event->recordedAt >= $time
+            || $event->outcome === Outcome::Failed
+            || !array_any($types, static fn (BindingPattern $type): bool => $type->matches($event->type)));
 
         return $before - count($this->events);
     }
