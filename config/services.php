@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 use App\Application\ListEvents\ReadModel\JournalView;
 use App\Application\ShowActivity\ReadModel\ActivityView;
+use App\Application\ShowServices\ReadModel\ProblemsView;
+use App\Domain\Alerts;
 use App\Domain\Catalog;
 use App\Domain\Journal;
+use App\Domain\Problems;
+use App\Infrastructure\Grafana\GrafanaAlerts;
 use App\Infrastructure\Platform\PlatformCatalog;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresJournal;
+use App\Infrastructure\Postgres\PostgresProblems;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -18,10 +23,12 @@ use Monolog\Level;
 use Monolog\Logger;
 use Monolog\LogRecord;
 use OpenTelemetry\API\Globals;
+use PersonalHub\Sdk\Connections\Connections;
 use PersonalHub\Sdk\Correlation\CorrelationId;
 use PersonalHub\Sdk\Logging\LogContext;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\HttpClient;
 use Tkotosz\CloudEventsOutbox\Amqp\AmqpUrl;
 use Tkotosz\CloudEventsOutbox\SystemClock;
 use Tkotosz\Container\Container;
@@ -35,8 +42,8 @@ use Turnout\Trace\Keep;
 use Turnout\Trace\Traces;
 
 // What autowiring can't handle: every other class is created from its constructor. The settings
-// come from environment variables (personal-hub's bin/platform-services writes DATABASE_URL and
-// MESSAGE_BROKER_URL into var/platform-services/journal.env; personal-hub's compose.yaml passes
+// come from environment variables (personal-hub's bin/platform-services writes DATABASE_URL,
+// MESSAGE_BROKER_URL and SERVICE_TOKEN into var/platform-services/journal.env; personal-hub's compose.yaml passes
 // them on and mounts the platform's catalog).
 
 // a setting the service cannot run without
@@ -59,7 +66,23 @@ return [
     Journal::class => PostgresJournal::class,
     JournalView::class => PostgresJournal::class,
     ActivityView::class => PostgresJournal::class,
+    Problems::class => PostgresProblems::class,
+    ProblemsView::class => PostgresProblems::class,
     ClockInterface::class => SystemClock::class,
+
+    // the platform's alerts, from Grafana: its address and a read-only token are the owner's
+    // connection (public/connections.yaml), asked for with the service's token. HTTP clients
+    // without a logger: tokens travel in their headers
+    Alerts::class => static fn (Container $c): Alerts => new GrafanaAlerts(
+        HttpClient::create(),
+        new Connections(
+            HttpClient::create(),
+            $required($c, 'SERVICE_TOKEN'),
+            $c->get(ClockInterface::class),
+            $c->get(Environment::class)->variable('CONNECTIONS_URL') ?? 'http://connections:8080',
+        ),
+        $c->get(ClockInterface::class),
+    ),
 
     // the running services and what they listen to (personal-hub's var/catalog/, mounted read-only)
     Catalog::class => static fn (Container $c): PlatformCatalog => new PlatformCatalog(

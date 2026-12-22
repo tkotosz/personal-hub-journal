@@ -11,11 +11,17 @@ use App\Application\ListEvents\ReadModel\EventFilter;
 use App\Application\ListEvents\ReadModel\EventsQuery;
 use App\Application\ListEvents\ReadModel\ListedEvent;
 use App\Application\ListEvents\ReadModel\Order;
+use App\Application\ListPastProblems\ListPastProblems;
+use App\Application\ListPastProblems\ReadModel\PastQuery;
 use App\Application\ShowActivity\ReadModel\ActivityQuery;
 use App\Application\ShowActivity\ReadModel\ServiceActivity;
 use App\Application\ShowActivity\ShowActivity;
+use App\Application\ShowServices\ReadModel\ServiceState;
+use App\Application\ShowServices\ReadModel\StatesQuery;
+use App\Application\ShowServices\ShowServices;
 use App\Domain\BindingPattern;
 use App\Domain\InvalidPattern;
+use App\Domain\KeptProblem;
 use App\Domain\Outcome;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -39,6 +45,7 @@ final class AdminSubgraph
 {
     private const int MOST = 200;
     private const int A_DAY = 1440;
+    private const int A_MONTH = 30;
 
     private ?Subgraph $subgraph = null;
 
@@ -53,6 +60,8 @@ final class AdminSubgraph
             resolvers: [
                 'Query.journalEvents' => fn (mixed $root, array $args): array => $this->events($args),
                 'Query.journalActivity' => fn (mixed $root, array $args): array => $this->activity($args),
+                'Query.serviceStates' => fn (): array => $this->states(),
+                'Query.pastServiceProblems' => fn (mixed $root, array $args): array => $this->pastProblems($args),
             ],
         );
     }
@@ -117,6 +126,55 @@ final class AdminSubgraph
                 'failed' => $service->failed,
                 'lastSentAt' => $service->lastSentAt === null ? null : self::time($service->lastSentAt),
             ], $activity->services),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function states(): array
+    {
+        $states = $this->pipelines->run(ShowServices::class, new StatesQuery());
+        if ($states instanceof BrokenPipe) {
+            throw new RuntimeException('How the services are could not be read', 0, $states->exception);
+        }
+
+        return [
+            'checkedAt' => $states->checkedAt === null ? null : self::time($states->checkedAt),
+            'services' => array_map(static fn (ServiceState $service): array => [
+                'service' => $service->service,
+                'health' => strtoupper($service->state->name),
+                'since' => $service->since === null ? null : self::time($service->since),
+                'problems' => array_map(self::problem(...), $service->problems),
+            ], $states->services),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return list<array<string, mixed>>
+     */
+    private function pastProblems(array $args): array
+    {
+        $days = max(1, min(self::A_MONTH, is_int($args['days'] ?? null) ? $args['days'] : 1));
+        $past = $this->pipelines->run(ListPastProblems::class, new PastQuery($days));
+        if ($past instanceof BrokenPipe) {
+            throw new RuntimeException('The past problems could not be read', 0, $past->exception);
+        }
+
+        return array_map(self::problem(...), $past->problems);
+    }
+
+    /** @return array<string, mixed> */
+    private static function problem(KeptProblem $kept): array
+    {
+        return [
+            'id' => (string) $kept->id,
+            'service' => $kept->problem->service,
+            'title' => $kept->problem->title,
+            'detail' => $kept->problem->detail,
+            'health' => $kept->problem->level->value,
+            'alerts' => $kept->problem->alerts,
+            'since' => self::time($kept->problem->since),
+            'endedAt' => $kept->endedAt === null ? null : self::time($kept->endedAt),
         ];
     }
 

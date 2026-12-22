@@ -18,15 +18,30 @@ did, what failed and what led to what. Built with the
     number), subject, chain (`traceId`), outcome and who did it (`actors`); each with the services that received it.
   - `journalActivity(minutes)`: per service, how many events it sent and received in the last
     minutes, and how many told of a failure.
+  - `serviceStates`: how every service is now (`OK`, `ATTENTION`, `FAILING`, `UNKNOWN`), since when and
+    why. `pastServiceProblems(days)`: what was wrong in the last days and is over.
+- **How the services are** comes from the platform's alerts: the worker asks Grafana once a minute
+  which of them fire, and keeps each problem from its start to its end. An alert says in its labels
+  which `service` it is about, how bad it is (`severity`: `page` or `attention`), and whether
+  nothing can be known about the others while it fires (`blinds`: `all`); personal-hub's
+  `infra/grafana/` holds the rules.
+- **Nothing is all right because nobody looked.** A service is `UNKNOWN` once the alerts have not
+  answered for 10 minutes, and while nothing is measured. An answer without rules, with a rule in
+  error, or with rules that stand still counts as none.
+- **Grafana's address and a read-only token** are a connection of the owner's, granted to the journal
+  (`public/connections.yaml`; personal-hub's `contract/connections.md`). Without it every service is
+  `UNKNOWN`, and the rest works.
 - **Who received an event** comes from the platform's catalog of running services
   (`CATALOG_FILE`, `/catalog/services.json`): the services whose bindings match the type today,
   without those that listen to every event (the journal, automations).
-- **After 30 days** an event is removed (the worker, once a day). **Routine events** go after one
+- **After 30 days** an event is removed (the worker, once a day), and so is a problem that is over. **Routine events** go after one
   day: a rule that ran (`automations.run.finished`) and the search's (`*.searchDocument.*`,
   `*.searchReindex.*`, `search.reindex.requested`), most of what arrives. A failed one stays for the
   30 days (`src/Domain/RoutineEvents.php`).
 - `GET /health` (the database), `GET /metrics` (`journal_last_position`,
-  `journal_last_recorded_timestamp_seconds`), JSON logs, OpenTelemetry traces of the requests,
+  `journal_last_recorded_timestamp_seconds`, `journal_alerts_checked_timestamp_seconds`, and
+  `journal_expected_service` for each service that should be running, which the alert "Service gone"
+  reads), JSON logs, OpenTelemetry traces of the requests,
   migrations in `journal-migrate`.
 
 The journal announces no events of its own.
@@ -34,7 +49,7 @@ The journal announces no events of its own.
 ## Running it
 
 A platform service: personal-hub's core `compose.yaml` runs it from the pinned image
-`tkotosz/personal-hub-journal:<version>`, its settings (`DATABASE_URL`, `MESSAGE_BROKER_URL`) from
+`tkotosz/personal-hub-journal:<version>`, its settings (`DATABASE_URL`, `MESSAGE_BROKER_URL`, `SERVICE_TOKEN`) from
 personal-hub's `bin/platform-services`.
 
 ```sh
@@ -70,9 +85,10 @@ vendor/bin/turnout runs --failed`.
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/` (`Event`, `EventType`, `BindingPattern`,
-the `Journal` and `Catalog` interfaces), `src/Application/<UseCase>/` (`RecordEvent`,
-`PurgeEvents`, and the read-only `ListEvents`, `CountEvents` and `ShowActivity`),
-`src/Infrastructure/` (PostgreSQL, the platform's catalog file, in memory), and the ways in:
+`Problem`, the `Journal`, `Problems`, `Alerts` and `Catalog` interfaces), `src/Application/<UseCase>/`
+(`RecordEvent`, `PurgeEvents`, `CheckServices`, and the read-only `ListEvents`, `CountEvents`,
+`ShowActivity`, `ShowServices` and `ListPastProblems`), `src/Infrastructure/` (PostgreSQL, Grafana, the
+platform's catalog file, in memory), and the ways in:
 `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and
 `src/Presentation/Events/`. The five kinds of tests: `features/` (Behat), `tests/Unit/`,
 `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL; in memory and file),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use BackedEnum;
+use DateMalformedStringException;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
@@ -81,6 +82,7 @@ final class Layers
                 // the read models they implement, with what they give
                 Selector::inNamespace('App\Application\ListEvents\ReadModel'),
                 Selector::inNamespace('App\Application\ShowActivity\ReadModel'),
+                Selector::inNamespace('App\Application\ShowServices\ReadModel'),
                 // the database
                 Selector::classname(PDO::class),
                 Selector::classname(PDOException::class),
@@ -90,6 +92,11 @@ final class Layers
                 Selector::classname(InvalidArgumentException::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
+                // Grafana, with the owner's connection to it
+                Selector::inNamespace('Symfony\Contracts\HttpClient'),
+                Selector::inNamespace('PersonalHub\Sdk\Connections'),
+                Selector::classname(ClockInterface::class),
+                Selector::classname(DateMalformedStringException::class),
             )
             ->because('an adapter implements a domain interface or a read model; the container picks it');
     }

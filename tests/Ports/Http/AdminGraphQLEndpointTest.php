@@ -13,12 +13,23 @@ use App\Application\ListEvents\ReadModel\EventPage;
 use App\Application\ListEvents\ReadModel\EventsQuery;
 use App\Application\ListEvents\ReadModel\ListedEvent;
 use App\Application\ListEvents\ReadModel\Order;
+use App\Application\ListPastProblems\ListPastProblems;
+use App\Application\ListPastProblems\ReadModel\PastProblems;
+use App\Application\ListPastProblems\ReadModel\PastQuery;
 use App\Application\ShowActivity\ReadModel\Activity;
 use App\Application\ShowActivity\ReadModel\ActivityQuery;
 use App\Application\ShowActivity\ReadModel\ServiceActivity;
 use App\Application\ShowActivity\ShowActivity;
+use App\Application\ShowServices\ReadModel\ServiceState;
+use App\Application\ShowServices\ReadModel\ServiceStates;
+use App\Application\ShowServices\ReadModel\State;
+use App\Application\ShowServices\ReadModel\StatesQuery;
+use App\Application\ShowServices\ShowServices;
 use App\Domain\BindingPattern;
+use App\Domain\KeptProblem;
+use App\Domain\Level;
 use App\Domain\Outcome;
+use App\Domain\Problem;
 use App\Presentation\Http\GraphQL\AdminGraphQLEndpoint;
 use App\Tests\Support\TestEvent;
 use App\Tests\TestContainer;
@@ -183,6 +194,75 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'too many' => ['(minutes: 1441)', 1440];
     }
 
+    public function testHowTheServicesAreIsAnswered(): void
+    {
+        $since = new DateTimeImmutable('2026-12-14T07:50:00Z');
+        $kept = new KeptProblem(7, new Problem('mail', 'Failed messages', Level::Attention, 'Look', 2, $since), null);
+        $show = StandIn::giving(new ServiceStates(new DateTimeImmutable('2026-12-14T07:59:00Z'), [
+            new ServiceState('bills', State::Ok, null, []),
+            new ServiceState('mail', State::Attention, $since, [$kept]),
+        ]));
+
+        $answer = self::send(
+            '{ serviceStates { checkedAt services { service health since '
+            . 'problems { id service title detail health alerts since endedAt } } } }',
+            [ShowServices::class => $show],
+        );
+
+        self::assertEquals(new StatesQuery(), $show->received());
+        self::assertSame(['data' => ['serviceStates' => [
+            'checkedAt' => '2026-12-14T07:59:00.000Z',
+            'services' => [
+                ['service' => 'bills', 'health' => 'OK', 'since' => null, 'problems' => []],
+                [
+                    'service' => 'mail',
+                    'health' => 'ATTENTION',
+                    'since' => '2026-12-14T07:50:00.000Z',
+                    'problems' => [[
+                        'id' => '7',
+                        'service' => 'mail',
+                        'title' => 'Failed messages',
+                        'detail' => 'Look',
+                        'health' => 'ATTENTION',
+                        'alerts' => 2,
+                        'since' => '2026-12-14T07:50:00.000Z',
+                        'endedAt' => null,
+                    ]],
+                ],
+            ],
+        ]]], $answer);
+    }
+
+    #[DataProvider('days')]
+    public function testThePastProblemsAreAnsweredForUpToAMonth(string $arguments, int $days): void
+    {
+        $since = new DateTimeImmutable('2026-12-14T07:50:00Z');
+        $end = new DateTimeImmutable('2026-12-14T07:55:00Z');
+        $list = StandIn::giving(new PastProblems([
+            new KeptProblem(7, new Problem('mail', 'Something broke', Level::Failing, 'Look', 1, $since), $end),
+        ]));
+
+        $answer = self::send(
+            "{ pastServiceProblems$arguments { service health endedAt } }",
+            [ListPastProblems::class => $list],
+        );
+
+        $query = $list->received();
+        self::assertInstanceOf(PastQuery::class, $query);
+        self::assertSame($days, $query->days);
+        self::assertSame(['data' => ['pastServiceProblems' => [
+            ['service' => 'mail', 'health' => 'FAILING', 'endedAt' => '2026-12-14T07:55:00.000Z'],
+        ]]], $answer);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function days(): iterable
+    {
+        yield 'none given' => ['', 1];
+        yield 'too few' => ['(days: 0)', 1];
+        yield 'too many' => ['(days: 31)', 30];
+    }
+
     #[DataProvider('queries')]
     public function testAStoreThatIsDownIsAGraphQLError(string $query): void
     {
@@ -191,6 +271,8 @@ final class AdminGraphQLEndpointTest extends TestCase
         $answer = self::send($query, [
             ListEvents::class => StandIn::giving($down),
             ShowActivity::class => StandIn::giving($down),
+            ShowServices::class => StandIn::giving($down),
+            ListPastProblems::class => StandIn::giving($down),
         ]);
 
         self::assertCount(1, self::errors($answer));
@@ -201,6 +283,8 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         yield ['{ journalEvents { nodes { id } } }'];
         yield ['{ journalActivity { since } }'];
+        yield ['{ serviceStates { checkedAt } }'];
+        yield ['{ pastServiceProblems { id } }'];
     }
 
     public function testTheSubgraphGivesItsSchemaToTheGateway(): void

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\EndToEnd;
 
 use App\Domain\Journal;
+use App\Domain\Service;
+use App\Infrastructure\InMemory\InMemoryCatalog;
 use App\Tests\Support\TestEvent;
 use App\Tests\TestContainer;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +30,7 @@ final class ApplicationTest extends TestCase
         $kernel->container()->get(Journal::class)->add(
             TestEvent::of('files', 'files.file.created', 'f1', new DateTimeImmutable('2026-12-14T08:00:00Z')),
         );
+        $kernel->container()->get(InMemoryCatalog::class)->put(new Service('files', []));
         $one = (string) $kernel->handle(Requests::get('/metrics'))->getBody();
 
         self::assertSame(['status' => 'ok', 'checks' => ['database' => 'ok']], Responses::json($health));
@@ -35,6 +38,8 @@ final class ApplicationTest extends TestCase
         self::assertStringContainsString("journal_last_position 0\n", $none);
         self::assertStringContainsString("journal_last_position 1\n", $one);
         self::assertStringContainsString("journal_last_recorded_timestamp_seconds 1797235200\n", $one);
+        self::assertStringContainsString("journal_alerts_checked_timestamp_seconds 0\n", $one);
+        self::assertStringContainsString("journal_expected_service{service=\"files\"} 1\n", $one);
     }
 
     public function testAnEventKeptIsListedAndCounted(): void

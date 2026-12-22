@@ -7,6 +7,7 @@ Feature: Remove old events
     - An event is kept for 30 days from when it was recorded.
     - A routine event (a rule that ran, a search document sent) is kept for one day, unless it tells
       of a failure.
+    - A problem of a service is kept for 30 days from when it was over.
 
   Scenario: Only old events are removed
     Given mail announced "mail.message.received" about "old" 31 days ago
@@ -36,3 +37,10 @@ Feature: Remove old events
     Given automations announced "automations.run.finished" about "run" with the status "FAILED" 25 hours ago
     When the old events are removed
     Then 0 events are removed
+
+  Scenario: Old problems are removed too
+    Given the problem "Backup missing" of backup was over 31 days ago
+    And the problem "Something broke" of mail was over 29 days ago
+    When the old events are removed
+    And the owner asks for the problems of the last 30 days
+    Then there is 1 problem
