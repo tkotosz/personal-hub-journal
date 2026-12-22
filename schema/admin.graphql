@@ -1,0 +1,100 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@shareable"])
+
+"Point in time, UTC, ISO 8601 with milliseconds."
+scalar DateTime
+
+"Whether an event tells of something that failed."
+enum JournalOutcome {
+  OK
+  FAILED
+}
+
+"The order the events arrived in, either way."
+enum JournalOrder {
+  NEWEST_FIRST
+  "With `after`: what came since that event. This is how to follow the journal live."
+  OLDEST_FIRST
+}
+
+"An event of the hub, kept for 30 days. Its content is never kept."
+type JournalEvent {
+  "The sender's id of the event."
+  id: ID!
+  "The event's place in the order of arrival: `after` goes on from it."
+  cursor: String!
+  "The service that sent it."
+  source: String!
+  "What happened: `service.entity.pastTenseAction`."
+  type: String!
+  "The id of the thing it is about."
+  subject: String
+  "When it happened, as the sender says."
+  time: DateTime!
+  "When it arrived in the journal."
+  recordedAt: DateTime!
+  outcome: JournalOutcome!
+  "The services that listen to events of this type now."
+  receivedBy: [String!]!
+  "The chain it belongs to: the events that led to one another share it."
+  traceId: String
+  "The request it came from, as in the services' log lines."
+  correlationId: String
+}
+
+type JournalEventConnection {
+  nodes: [JournalEvent!]!
+  pageInfo: PageInfo!
+  "Counts every event the filter lets through: leave it out when following the journal."
+  totalCount: Int!
+}
+
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+"Every condition given must hold."
+input JournalEventFilter {
+  "Sent by one of these services."
+  sources: [String!]
+  "Of one of these types. A word may be `*` (any one word) or `#` (any number of words)."
+  types: [String!]
+  "Of none of these types, written the same way."
+  exceptTypes: [String!]
+  "About this thing."
+  subject: String
+  "Of this chain."
+  traceId: String
+  outcome: JournalOutcome
+}
+
+"One service's events since a time."
+type JournalServiceActivity {
+  service: String!
+  "The events it sent."
+  sent: Int!
+  "The events of the types it listens to."
+  received: Int!
+  "The events it sent that tell of a failure."
+  failed: Int!
+  "When its last event arrived; null when it sent none since then."
+  lastSentAt: DateTime
+}
+
+type JournalActivity {
+  since: DateTime!
+  "Every running service, by name, the quiet ones too."
+  services: [JournalServiceActivity!]!
+}
+
+type Query {
+  "At most 200 a page."
+  journalEvents(
+    first: Int = 50
+    after: String
+    order: JournalOrder = NEWEST_FIRST
+    filter: JournalEventFilter
+  ): JournalEventConnection!
+  "How busy each service was in the last minutes (1 to 1440)."
+  journalActivity(minutes: Int = 10): JournalActivity!
+}
