@@ -33,7 +33,7 @@ type JournalEvent {
   "When it arrived in the journal."
   recordedAt: DateTime!
   outcome: JournalOutcome!
-  "The services that listen to events of this type now."
+  "The services that listen to events of this type now, without those that listen to every event."
   receivedBy: [String!]!
   "The chain it belongs to: the events that led to one another share it."
   traceId: String
@@ -73,7 +73,7 @@ type JournalServiceActivity {
   service: String!
   "The events it sent."
   sent: Int!
-  "The events of the types it listens to."
+  "The events of the types it listens to; 0 for a service that listens to every event."
   received: Int!
   "The events it sent that tell of a failure."
   failed: Int!

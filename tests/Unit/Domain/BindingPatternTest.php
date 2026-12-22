@@ -52,6 +52,25 @@ final class BindingPatternTest extends TestCase
         self::assertEquals(new InvalidPattern(''), BindingPattern::from(''));
     }
 
+    #[DataProvider('namings')]
+    public function testWhetherItNamesSomething(string $pattern, bool $names): void
+    {
+        $pattern = BindingPattern::from($pattern);
+
+        self::assertInstanceOf(BindingPattern::class, $pattern);
+        self::assertSame($names, $pattern->namesSomething());
+    }
+
+    /** @return iterable<array{string, bool}> */
+    public static function namings(): iterable
+    {
+        yield ['#', false];
+        yield ['*.*.*', false];
+        yield ['*.#', false];
+        yield ['*.*.created', true];
+        yield ['files.#', true];
+    }
+
     public function testEquality(): void
     {
         $one = BindingPattern::from('files.*');

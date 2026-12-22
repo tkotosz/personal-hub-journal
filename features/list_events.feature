@@ -6,7 +6,7 @@ Feature: List the events
   Rules:
     - Events are listed in the order they arrived, newest first unless asked the other way.
     - Oldest first, going on from an event gives what came since: how the journal is followed live.
-    - Each event names the services that listen to it now, but not the journal, which hears them all.
+    - Each event names the services that listen to it now, but not one that listens to every event.
     - A type may be asked for with "*" for any one word and "#" for any number of words.
 
   Background:
@@ -31,10 +31,11 @@ Feature: List the events
     Then the events are "files.file.created"
 
   Scenario: Each event names who listens
-    Given journal listens to "#"
+    Given search listens to "mail.message.*"
+    And journal listens to "#"
     When the owner lists 3 events
-    Then "bills.notification.requested" went to "automations, notifier"
-    And "mail.message.received" went to "automations"
+    Then "bills.notification.requested" went to "notifier"
+    And "mail.message.received" went to "search"
 
   Scenario: Only one service's events
     When the owner lists the events of bills

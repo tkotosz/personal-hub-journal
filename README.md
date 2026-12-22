@@ -17,7 +17,8 @@ did, what failed and what led to what. Built with the
   - `journalActivity(minutes)`: per service, how many events it sent and received in the last
     minutes, and how many told of a failure.
 - **Who received an event** comes from the platform's catalog of running services
-  (`CATALOG_FILE`, `/catalog/services.json`): the services whose bindings match the type today.
+  (`CATALOG_FILE`, `/catalog/services.json`): the services whose bindings match the type today,
+  without those that listen to every event (the journal, automations).
 - **After 30 days** an event is removed, whatever it was (the worker, once a day).
 - `GET /health` (the database), `GET /metrics` (`journal_last_position`,
   `journal_last_recorded_timestamp_seconds`), JSON logs, OpenTelemetry traces of the requests,

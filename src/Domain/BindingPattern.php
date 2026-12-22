@@ -32,6 +32,12 @@ final readonly class BindingPattern
         return self::match($this->words, explode('.', $type->asString()));
     }
 
+    /** Whether it has a word of its own; one of wildcards only is for every event. */
+    public function namesSomething(): bool
+    {
+        return array_diff($this->words, ['*', '#']) !== [];
+    }
+
     public function asString(): string
     {
         return implode('.', $this->words);

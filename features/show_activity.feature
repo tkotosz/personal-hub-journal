@@ -6,7 +6,7 @@ Feature: Show how busy the services are
   Rules:
     - A service sent the events it announced, and received the ones of the types it listens to.
     - Every running service is there, a quiet one with zeros.
-    - The journal hears every event, which does not count as receiving it.
+    - A service that listens to every event does not count them as received.
     - A service no longer running is there while the events it sent are recent.
 
   Background:
