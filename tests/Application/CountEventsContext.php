@@ -24,7 +24,7 @@ final class CountEventsContext implements Context
     #[When('the events of :service are counted')]
     public function countedOf(string $service): void
     {
-        $this->count(new EventFilter([$service], null, [], null, null, null));
+        $this->count(new EventFilter([$service], null, [], null, null, null, null));
     }
 
     #[When('all events are counted')]

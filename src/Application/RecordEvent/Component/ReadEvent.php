@@ -43,6 +43,7 @@ final readonly class ReadEvent
             Outcome::of($type, $arrived->status),
             $arrived->correlationId,
             $arrived->traceId,
+            $arrived->actor,
             $now,
         );
     }

@@ -134,6 +134,7 @@ final class AdminSubgraph
             'time' => self::time($event->time),
             'recordedAt' => self::time($event->recordedAt),
             'outcome' => $event->outcome->value,
+            'actor' => $event->actor,
             'receivedBy' => $listed->receivedBy,
             'traceId' => $event->traceId,
             'correlationId' => $event->correlationId,
@@ -150,6 +151,7 @@ final class AdminSubgraph
             is_string($filter['subject'] ?? null) ? $filter['subject'] : null,
             is_string($filter['traceId'] ?? null) ? $filter['traceId'] : null,
             is_string($filter['outcome'] ?? null) ? Outcome::from($filter['outcome']) : null,
+            self::strings($filter['actors'] ?? null),
         );
     }
 

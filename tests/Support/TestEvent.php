@@ -28,6 +28,7 @@ final class TestEvent
         ?string $traceId = null,
         ?string $id = null,
         ?string $status = null,
+        ?string $actor = null,
     ): Event {
         $read = EventType::from($type);
         if (!$read instanceof EventType || $source === '') {
@@ -43,6 +44,7 @@ final class TestEvent
             Outcome::of($read, $status),
             null,
             $traceId,
+            $actor,
             $at,
         );
     }

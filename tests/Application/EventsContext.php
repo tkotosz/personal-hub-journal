@@ -69,6 +69,12 @@ final class EventsContext implements Context
         $this->journal->add(TestEvent::of($service, $type, $subject, $at, status: $status));
     }
 
+    #[Given(':service announced :type done by :actor')]
+    public function announcedDoneBy(string $service, string $type, string $actor): void
+    {
+        $this->journal->add(TestEvent::of($service, $type, null, $this->clock->now(), actor: $actor));
+    }
+
     #[Given(':service announced :type in the chain :chain')]
     public function announcedInAChain(string $service, string $type, string $chain): void
     {

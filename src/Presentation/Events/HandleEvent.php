@@ -44,6 +44,7 @@ final readonly class HandleEvent
             is_array($data) ? self::text($data['status'] ?? null) : null,
             self::text($event->getExtension('correlationid')),
             self::traceId(self::text($event->getExtension('traceparent'))),
+            self::text($event->getExtension('actor')),
         ));
         if ($result instanceof InvalidEvent) {
             $this->logger->warning('Event dropped: {reason}', [

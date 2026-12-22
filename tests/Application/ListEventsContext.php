@@ -62,31 +62,37 @@ final class ListEventsContext implements Context
     #[When('the owner lists the events of :service')]
     public function listsOfAService(string $service): void
     {
-        $this->filtered(new EventFilter([$service], null, [], null, null, null));
+        $this->filtered(new EventFilter([$service], null, [], null, null, null, null));
     }
 
     #[When('the owner lists the events of type :pattern')]
     public function listsOfAType(string $pattern): void
     {
-        $this->filtered(new EventFilter(null, [self::pattern($pattern)], [], null, null, null));
+        $this->filtered(new EventFilter(null, [self::pattern($pattern)], [], null, null, null, null));
     }
 
     #[When('the owner lists the events without type :pattern')]
     public function listsWithoutAType(string $pattern): void
     {
-        $this->filtered(new EventFilter(null, null, [self::pattern($pattern)], null, null, null));
+        $this->filtered(new EventFilter(null, null, [self::pattern($pattern)], null, null, null, null));
     }
 
     #[When('the owner lists the failures')]
     public function listsFailures(): void
     {
-        $this->filtered(new EventFilter(null, null, [], null, null, Outcome::Failed));
+        $this->filtered(new EventFilter(null, null, [], null, null, Outcome::Failed, null));
+    }
+
+    #[When('the owner lists what :actor did')]
+    public function listsWhatSomeoneDid(string $actor): void
+    {
+        $this->filtered(new EventFilter(null, null, [], null, null, null, [$actor]));
     }
 
     #[When('the owner lists the chain :chain')]
     public function listsAChain(string $chain): void
     {
-        $this->filtered(new EventFilter(null, null, [], null, $chain, null));
+        $this->filtered(new EventFilter(null, null, [], null, $chain, null, null));
     }
 
     #[Then('the events are :types')]
@@ -122,6 +128,18 @@ final class ListEventsContext implements Context
             }
         }
         throw new LogicException("No $type is listed");
+    }
+
+    #[Then('it was done by :actor')]
+    public function doneBy(string $actor): void
+    {
+        Assert::same($this->page()->events[0]->event->actor, $actor);
+    }
+
+    #[Then('nobody is named')]
+    public function nobodyIsNamed(): void
+    {
+        Assert::null($this->page()->events[0]->event->actor);
     }
 
     private function filtered(EventFilter $filter): void

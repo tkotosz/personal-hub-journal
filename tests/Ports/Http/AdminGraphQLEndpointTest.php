@@ -52,11 +52,12 @@ final class AdminGraphQLEndpointTest extends TestCase
             new DateTimeImmutable('2026-12-14T08:00:00.123456Z'),
             'trace-1',
             'e1',
+            actor: 'claude',
         );
         $list = StandIn::giving(new EventPage([new ListedEvent(42, $event, ['automations'])], true));
 
         $answer = self::send(
-            '{ journalEvents { nodes { id cursor source type subject time recordedAt outcome receivedBy traceId '
+            '{ journalEvents { nodes { id cursor source type subject time recordedAt outcome actor receivedBy traceId '
             . 'correlationId } pageInfo { hasNextPage endCursor } } }',
             [ListEvents::class => $list],
         );
@@ -75,6 +76,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'time' => '2026-12-14T08:00:00.123Z',
                 'recordedAt' => '2026-12-14T08:00:00.123Z',
                 'outcome' => 'FAILED',
+                'actor' => 'claude',
                 'receivedBy' => ['automations'],
                 'traceId' => 'trace-1',
                 'correlationId' => null,
@@ -91,7 +93,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         $answer = self::send(
             '{ journalEvents(first: 999, after: "NDI=", order: OLDEST_FIRST, filter: { sources: ["mail"], '
             . 'types: ["mail.#"], exceptTypes: ["*.searchDocument.*"], subject: "m1", traceId: "t1", '
-            . 'outcome: FAILED }) { pageInfo { endCursor } totalCount } }',
+            . 'outcome: FAILED, actors: ["owner", "claude"] }) { pageInfo { endCursor } totalCount } }',
             [ListEvents::class => $list, CountEvents::class => $count],
         );
 
@@ -102,6 +104,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             'm1',
             't1',
             Outcome::Failed,
+            ['owner', 'claude'],
         );
         self::assertEquals(new EventsQuery($filter, Order::OldestFirst, 200, 42), $list->received());
         self::assertEquals(new CountQuery($filter), $count->received());

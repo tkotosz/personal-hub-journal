@@ -41,6 +41,7 @@ final class HandleEventTest extends TestCase
             extensions: [
                 'correlationid' => 'c1',
                 'traceparent' => '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+                'actor' => 'automations',
             ],
         ));
 
@@ -53,6 +54,7 @@ final class HandleEventTest extends TestCase
             'SUCCEEDED',
             'c1',
             '0af7651916cd43dd8448eb211c80319c',
+            'automations',
         ), $record->received());
     }
 
@@ -65,7 +67,7 @@ final class HandleEventTest extends TestCase
         self::handler($record)(new CloudEvent('e1', 'files', 'files.file.created', $data, extensions: $extensions));
 
         self::assertEquals(
-            new ArrivedEvent('e1', 'files', 'files.file.created', null, null, null, null, null),
+            new ArrivedEvent('e1', 'files', 'files.file.created', null, null, null, null, null, null),
             $record->received(),
         );
     }

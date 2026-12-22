@@ -22,7 +22,7 @@ use PDOException;
 use PDOStatement;
 use RuntimeException;
 
-/** The journal in the service's PostgreSQL database (`migrations/001-events.sql`). */
+/** The journal in the service's PostgreSQL database (`migrations/`). */
 final readonly class PostgresJournal implements Journal, JournalView, ActivityView
 {
     /** how a time is written to the database: UTC, microseconds */
@@ -39,8 +39,9 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
     public function add(Event $event): bool
     {
         return $this->run(
-            'INSERT INTO events (id, source, type, subject, time, outcome, correlation_id, trace_id, recorded_at)'
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source, id) DO NOTHING',
+            'INSERT INTO events'
+            . ' (id, source, type, subject, time, outcome, correlation_id, trace_id, actor, recorded_at)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source, id) DO NOTHING',
             [
                 $event->id,
                 $event->source,
@@ -50,6 +51,7 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
                 $event->outcome->value,
                 $event->correlationId,
                 $event->traceId,
+                $event->actor,
                 $event->recordedAt->format(self::TIME),
             ],
         )->rowCount() > 0;
@@ -62,7 +64,7 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
 
     public function removeSuccessfulRecordedBefore(array $types, DateTimeImmutable $time): int
     {
-        [$conditions, $values] = self::where(new EventFilter(null, $types, [], null, null, Outcome::Ok));
+        [$conditions, $values] = self::where(new EventFilter(null, $types, [], null, null, Outcome::Ok, null));
 
         return $this->run(
             'DELETE FROM events' . self::conditions(['recorded_at < ?', ...$conditions]),
@@ -78,7 +80,7 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
             $values[] = $after;
         }
         $rows = $this->rows(
-            'SELECT seq, id, source, type, subject, outcome, correlation_id, trace_id, '
+            'SELECT seq, id, source, type, subject, outcome, correlation_id, trace_id, actor, '
             . self::utc('time') . ' AS time, ' . self::utc('recorded_at') . ' AS recorded_at FROM events'
             . self::conditions($conditions)
             . ' ORDER BY seq ' . ($order === Order::NewestFirst ? 'DESC' : 'ASC') . ' LIMIT ?',
@@ -120,9 +122,7 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
         $conditions = [];
         $values = [];
         if ($filter->sources !== null) {
-            $conditions[] = $filter->sources === []
-                ? 'FALSE'
-                : 'source IN (' . implode(', ', array_fill(0, count($filter->sources), '?')) . ')';
+            $conditions[] = self::in('source', $filter->sources);
             array_push($values, ...$filter->sources);
         }
         if ($filter->types !== null) {
@@ -148,8 +148,20 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
             $conditions[] = 'outcome = ?';
             $values[] = $filter->outcome->value;
         }
+        if ($filter->actors !== null) {
+            $conditions[] = self::in('actor', $filter->actors);
+            array_push($values, ...$filter->actors);
+        }
 
         return [$conditions, $values];
+    }
+
+    /** @param list<string> $values */
+    private static function in(string $column, array $values): string
+    {
+        return $values === []
+            ? 'FALSE'
+            : "$column IN (" . implode(', ', array_fill(0, count($values), '?')) . ')';
     }
 
     /** @param list<string> $conditions */
@@ -185,6 +197,7 @@ final readonly class PostgresJournal implements Journal, JournalView, ActivityVi
             Outcome::from(self::text($row['outcome'] ?? null)),
             self::textOrNull($row['correlation_id'] ?? null),
             self::textOrNull($row['trace_id'] ?? null),
+            self::textOrNull($row['actor'] ?? null),
             self::time($row['recorded_at'] ?? null),
         ));
     }

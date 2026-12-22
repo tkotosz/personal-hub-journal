@@ -65,6 +65,7 @@ final class JournalTest extends TestCase
             Outcome::Failed,
             'correlation-1',
             '0af7651916cd43dd8448eb211c80319c',
+            'claude',
             self::at('10:00:01'),
         );
         $bare = TestEvent::of('files', 'files.file.created', null, self::at('10:01'), id: 'e1');
@@ -105,9 +106,9 @@ final class JournalTest extends TestCase
     {
         $journal = $adapter();
         $at = self::at('10:00');
-        $journal->add(TestEvent::of('mail', 'mail.message.received', 'm', $at, 'chain-1'));
-        $journal->add(TestEvent::of('admin-mcp', 'admin-mcp.tool.called', 't', $at));
-        $journal->add(TestEvent::of('notifier', 'notifier.notification.failed', 'n', $at, 'chain-1'));
+        $journal->add(TestEvent::of('mail', 'mail.message.received', 'm', $at, 'chain-1', actor: 'system'));
+        $journal->add(TestEvent::of('admin-mcp', 'admin-mcp.tool.called', 't', $at, actor: 'claude'));
+        $journal->add(TestEvent::of('notifier', 'notifier.notification.failed', 'n', $at, 'chain-1', actor: 'system'));
         $journal->add(TestEvent::of('files', 'files.searchDocument.updated', 's', $at));
 
         self::assertSame($subjects, self::subjects($journal->find($filter, Order::OldestFirst, null, 10)));
@@ -119,8 +120,8 @@ final class JournalTest extends TestCase
     {
         $filters = [
             'none' => [EventFilter::everything(), ['m', 't', 'n', 's']],
-            'two sources' => [new EventFilter(['mail', 'files'], null, [], null, null, null), ['m', 's']],
-            'no source at all' => [new EventFilter([], null, [], null, null, null), []],
+            'two sources' => [new EventFilter(['mail', 'files'], null, [], null, null, null, null), ['m', 's']],
+            'no source at all' => [new EventFilter([], null, [], null, null, null, null), []],
             'an exact type' => [self::types('mail.message.received'), ['m']],
             'one word open' => [self::types('*.message.received', 'admin-mcp.*.called'), ['m', 't']],
             'a word is not two' => [self::types('mail.*'), []],
@@ -135,14 +136,29 @@ final class JournalTest extends TestCase
                     null,
                     null,
                     null,
+                    null,
                 ),
                 ['t', 'n'],
             ],
-            'one subject' => [new EventFilter(null, null, [], 't', null, null), ['t']],
-            'one chain' => [new EventFilter(null, null, [], null, 'chain-1', null), ['m', 'n']],
-            'failures' => [new EventFilter(null, null, [], null, null, Outcome::Failed), ['n']],
+            'one subject' => [new EventFilter(null, null, [], 't', null, null, null), ['t']],
+            'one chain' => [new EventFilter(null, null, [], null, 'chain-1', null, null), ['m', 'n']],
+            'failures' => [new EventFilter(null, null, [], null, null, Outcome::Failed, null), ['n']],
+            'one who did it' => [new EventFilter(null, null, [], null, null, null, ['claude']), ['t']],
+            'two who did it' => [
+                new EventFilter(null, null, [], null, null, null, ['claude', 'system']),
+                ['m', 't', 'n'],
+            ],
+            'nobody at all' => [new EventFilter(null, null, [], null, null, null, []), []],
             'all at once' => [
-                new EventFilter(['notifier'], [self::pattern('#')], [], 'n', 'chain-1', Outcome::Failed),
+                new EventFilter(
+                    ['notifier'],
+                    [self::pattern('#')],
+                    [],
+                    'n',
+                    'chain-1',
+                    Outcome::Failed,
+                    ['system'],
+                ),
                 ['n'],
             ],
         ];
@@ -215,7 +231,15 @@ final class JournalTest extends TestCase
 
     private static function types(string ...$patterns): EventFilter
     {
-        return new EventFilter(null, array_values(array_map(self::pattern(...), $patterns)), [], null, null, null);
+        return new EventFilter(
+            null,
+            array_values(array_map(self::pattern(...), $patterns)),
+            [],
+            null,
+            null,
+            null,
+            null,
+        );
     }
 
     private static function pattern(string $pattern): BindingPattern
