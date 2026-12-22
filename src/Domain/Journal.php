@@ -25,4 +25,13 @@ interface Journal
      * @throws RuntimeException the store is down
      */
     public function removeRecordedBefore(DateTimeImmutable $time): int;
+
+    /**
+     * Removes the events of some types recorded before a time, those that tell of a failure left.
+     *
+     * @param list<BindingPattern> $types
+     * @return int how many
+     * @throws RuntimeException the store is down
+     */
+    public function removeSuccessfulRecordedBefore(array $types, DateTimeImmutable $time): int;
 }

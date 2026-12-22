@@ -50,11 +50,23 @@ final class EventsContext implements Context
         $this->journal->add(TestEvent::of($service, $type, $subject, $this->clock->now()));
     }
 
-    #[Given('/^(\S+) announced "([^"]+)" about "([^"]+)" (\d+) (minutes|days) ago$/')]
+    #[Given('/^(\S+) announced "([^"]+)" about "([^"]+)" (\d+) (minutes|hours|days) ago$/')]
     public function announcedAgo(string $service, string $type, string $subject, int $count, string $unit): void
     {
         $at = $this->clock->now()->modify("-$count $unit");
         $this->journal->add(TestEvent::of($service, $type, $subject, $at));
+    }
+
+    #[Given(':service announced :type about :subject with the status :status :count hours ago')]
+    public function announcedWithAStatus(
+        string $service,
+        string $type,
+        string $subject,
+        string $status,
+        int $count,
+    ): void {
+        $at = $this->clock->now()->modify("-$count hours");
+        $this->journal->add(TestEvent::of($service, $type, $subject, $at, status: $status));
     }
 
     #[Given(':service announced :type in the chain :chain')]

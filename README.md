@@ -1,7 +1,7 @@
 # journal
 
 The [personal-hub](https://github.com/tkotosz/personal-hub) platform service that remembers what
-happened: every event any service announces, kept for 30 days, so the owner can see what the hub
+happened: every event any service announces, most kept for 30 days, so the owner can see what the hub
 did, what failed and what led to what. Built with the
 [Turnout](https://turnout.readthedocs.io/) framework.
 
@@ -19,7 +19,10 @@ did, what failed and what led to what. Built with the
 - **Who received an event** comes from the platform's catalog of running services
   (`CATALOG_FILE`, `/catalog/services.json`): the services whose bindings match the type today,
   without those that listen to every event (the journal, automations).
-- **After 30 days** an event is removed, whatever it was (the worker, once a day).
+- **After 30 days** an event is removed (the worker, once a day). **Routine events** go after one
+  day: a rule that ran (`automations.run.finished`) and the search's (`*.searchDocument.*`,
+  `*.searchReindex.*`, `search.reindex.requested`), most of what arrives. A failed one stays for the
+  30 days (`src/Domain/RoutineEvents.php`).
 - `GET /health` (the database), `GET /metrics` (`journal_last_position`,
   `journal_last_recorded_timestamp_seconds`), JSON logs, OpenTelemetry traces of the requests,
   migrations in `journal-migrate`.

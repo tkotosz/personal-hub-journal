@@ -185,6 +185,25 @@ final class JournalTest extends TestCase
         );
     }
 
+    /** @param Closure(): (Journal&JournalView&ActivityView) $adapter */
+    #[DataProvider('adapters')]
+    public function testEventsOfSomeTypesAreRemovedUnlessTheyFailed(Closure $adapter): void
+    {
+        $journal = $adapter();
+        $types = [self::pattern('*.searchDocument.*'), self::pattern('notifier.#')];
+        $journal->add(TestEvent::of('files', 'files.searchDocument.updated', 'old', self::at('09:00')));
+        $journal->add(TestEvent::of('files', 'files.searchDocument.updated', 'recent', self::at('10:00')));
+        $journal->add(TestEvent::of('files', 'files.file.created', 'other', self::at('09:00')));
+        $journal->add(TestEvent::of('notifier', 'notifier.notification.failed', 'failed', self::at('09:00')));
+
+        self::assertSame(0, $journal->removeSuccessfulRecordedBefore([], self::at('10:00')));
+        self::assertSame(1, $journal->removeSuccessfulRecordedBefore($types, self::at('10:00')));
+        self::assertSame(
+            ['recent', 'other', 'failed'],
+            self::subjects($journal->find(EventFilter::everything(), Order::OldestFirst, null, 10)),
+        );
+    }
+
     /**
      * @param list<KeptEvent> $kept
      * @return list<string|null>
