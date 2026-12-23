@@ -20,6 +20,10 @@ use App\Application\ShowActivity\ReadModel\Activity;
 use App\Application\ShowActivity\ReadModel\ActivityQuery;
 use App\Application\ShowActivity\ReadModel\ServiceActivity;
 use App\Application\ShowActivity\ShowActivity;
+use App\Application\ShowQueues\ReadModel\Queue;
+use App\Application\ShowQueues\ReadModel\QueueState;
+use App\Application\ShowQueues\ReadModel\QueueStates;
+use App\Application\ShowQueues\ShowQueues;
 use App\Application\ShowServices\ReadModel\ServiceState;
 use App\Application\ShowServices\ReadModel\ServiceStates;
 use App\Application\ShowServices\ReadModel\State;
@@ -28,6 +32,7 @@ use App\Application\ShowServices\ShowServices;
 use App\Domain\BindingPattern;
 use App\Domain\KeptProblem;
 use App\Domain\Level;
+use App\Domain\NoAnswer;
 use App\Domain\Outcome;
 use App\Domain\Problem;
 use App\Presentation\Http\GraphQL\AdminGraphQLEndpoint;
@@ -192,6 +197,35 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'none given' => ['', 10];
         yield 'too few' => ['(minutes: 0)', 1];
         yield 'too many' => ['(minutes: 1441)', 1440];
+    }
+
+    public function testTheQueuesAreAnswered(): void
+    {
+        $show = StandIn::giving(new QueueStates(new DateTimeImmutable('2026-12-14T08:00:00Z'), [
+            new QueueState(new Queue('search', 12, 3, 400), true),
+        ]));
+
+        $answer = self::send(
+            '{ brokerQueues { readAt queues { name waiting inProgress handled isRead } } }',
+            [ShowQueues::class => $show],
+        );
+
+        self::assertSame(['data' => ['brokerQueues' => [
+            'readAt' => '2026-12-14T08:00:00.000Z',
+            'queues' => [
+                ['name' => 'search', 'waiting' => 12, 'inProgress' => 3, 'handled' => 400, 'isRead' => true],
+            ],
+        ]]], $answer);
+    }
+
+    public function testABrokerThatDoesNotAnswerIsAnErrorThatSaysSo(): void
+    {
+        $answer = self::send(
+            '{ brokerQueues { readAt } }',
+            [ShowQueues::class => StandIn::giving(new NoAnswer('The message broker did not answer'))],
+        );
+
+        self::assertSame(['The message broker did not answer'], self::errors($answer));
     }
 
     public function testHowTheServicesAreIsAnswered(): void

@@ -82,6 +82,7 @@ final class Layers
                 // the read models they implement, with what they give
                 Selector::inNamespace('App\Application\ListEvents\ReadModel'),
                 Selector::inNamespace('App\Application\ShowActivity\ReadModel'),
+                Selector::inNamespace('App\Application\ShowQueues\ReadModel'),
                 Selector::inNamespace('App\Application\ShowServices\ReadModel'),
                 // the database
                 Selector::classname(PDO::class),
@@ -92,7 +93,7 @@ final class Layers
                 Selector::classname(InvalidArgumentException::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
-                // Grafana, with the owner's connection to it
+                // Grafana, with the owner's connection to it, and RabbitMQ
                 Selector::inNamespace('Symfony\Contracts\HttpClient'),
                 Selector::inNamespace('PersonalHub\Sdk\Connections'),
                 Selector::classname(ClockInterface::class),

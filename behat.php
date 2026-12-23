@@ -11,6 +11,7 @@ use App\Tests\Application\ListPastProblemsContext;
 use App\Tests\Application\PurgeEventsContext;
 use App\Tests\Application\RecordEventContext;
 use App\Tests\Application\ShowActivityContext;
+use App\Tests\Application\ShowQueuesContext;
 use App\Tests\Application\ShowServicesContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
@@ -38,6 +39,7 @@ return new Config()->withProfile(
             CheckServicesContext::class,
             ShowServicesContext::class,
             ListPastProblemsContext::class,
+            ShowQueuesContext::class,
         ),
     ),
 );

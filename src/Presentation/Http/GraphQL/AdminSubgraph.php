@@ -16,12 +16,16 @@ use App\Application\ListPastProblems\ReadModel\PastQuery;
 use App\Application\ShowActivity\ReadModel\ActivityQuery;
 use App\Application\ShowActivity\ReadModel\ServiceActivity;
 use App\Application\ShowActivity\ShowActivity;
+use App\Application\ShowQueues\ReadModel\QueuesQuery;
+use App\Application\ShowQueues\ReadModel\QueueState;
+use App\Application\ShowQueues\ShowQueues;
 use App\Application\ShowServices\ReadModel\ServiceState;
 use App\Application\ShowServices\ReadModel\StatesQuery;
 use App\Application\ShowServices\ShowServices;
 use App\Domain\BindingPattern;
 use App\Domain\InvalidPattern;
 use App\Domain\KeptProblem;
+use App\Domain\NoAnswer;
 use App\Domain\Outcome;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -62,6 +66,7 @@ final class AdminSubgraph
                 'Query.journalActivity' => fn (mixed $root, array $args): array => $this->activity($args),
                 'Query.serviceStates' => fn (): array => $this->states(),
                 'Query.pastServiceProblems' => fn (mixed $root, array $args): array => $this->pastProblems($args),
+                'Query.brokerQueues' => fn (): array => $this->queues(),
             ],
         );
     }
@@ -161,6 +166,29 @@ final class AdminSubgraph
         }
 
         return array_map(self::problem(...), $past->problems);
+    }
+
+    /** @return array<string, mixed> */
+    private function queues(): array
+    {
+        $states = $this->pipelines->run(ShowQueues::class, new QueuesQuery());
+        if ($states instanceof NoAnswer) {
+            throw new UserError($states->reason);
+        }
+        if ($states instanceof BrokenPipe) {
+            throw new RuntimeException('The queues could not be read', 0, $states->exception);
+        }
+
+        return [
+            'readAt' => self::time($states->readAt),
+            'queues' => array_map(static fn (QueueState $state): array => [
+                'name' => $state->queue->name,
+                'waiting' => $state->queue->waiting,
+                'inProgress' => $state->queue->inProgress,
+                'handled' => $state->queue->handled,
+                'isRead' => $state->isRead,
+            ], $states->queues),
+        ];
     }
 
     /** @return array<string, mixed> */

@@ -20,6 +20,9 @@ did, what failed and what led to what. Built with the
     minutes, and how many told of a failure.
   - `serviceStates`: how every service is now (`OK`, `ATTENTION`, `FAILING`, `UNKNOWN`), since when and
     why. `pastServiceProblems(days)`: what was wrong in the last days and is over.
+  - `brokerQueues`: every queue of the message broker, right now: how many messages wait, are in
+    progress and were handled since it started (RabbitMQ's own numbers, no message), and whether a
+    running service reads it.
 - **How the services are** comes from the platform's alerts: the worker asks Grafana once a minute
   which of them fire, and keeps each problem from its start to its end. An alert says in its labels
   which `service` it is about, how bad it is (`severity`: `page` or `attention`), and whether
@@ -61,6 +64,7 @@ make lint      # PHPStan (level max, the layers) and PHPCS
 |---|---|
 | `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
 | `MESSAGE_BROKER_URL` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f` |
+| `MESSAGE_BROKER_METRICS_URL` | Where that RabbitMQ gives its numbers (the plugin rabbitmq_prometheus), default `http://message-broker:15692` |
 | `SERVICE_TOKEN` | Its identity towards the hub's connections service |
 | `CONNECTIONS_URL` | That service, default `http://connections:8080` |
 | `CATALOG_FILE` | The hub's catalog of services and their events, mounted read-only; default `/catalog/services.json` |
@@ -102,7 +106,7 @@ vendor/bin/turnout runs --failed`.
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/` (`Event`, `EventType`, `BindingPattern`,
 `Problem`, the `Journal`, `Problems`, `Alerts` and `Catalog` interfaces), `src/Application/<UseCase>/`
 (`RecordEvent`, `PurgeEvents`, `CheckServices`, and the read-only `ListEvents`, `CountEvents`,
-`ShowActivity`, `ShowServices` and `ListPastProblems`), `src/Infrastructure/` (PostgreSQL, Grafana, the
+`ShowActivity`, `ShowServices`, `ListPastProblems` and `ShowQueues`), `src/Infrastructure/` (PostgreSQL, Grafana, RabbitMQ's numbers, the
 platform's catalog file, in memory), and the ways in:
 `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and
 `src/Presentation/Events/`. The five kinds of tests: `features/` (Behat), `tests/Unit/`,
