@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Application\ListEvents\ReadModel\JournalView;
 use App\Application\ShowActivity\ReadModel\ActivityView;
+use App\Application\ShowQueues\ReadModel\QueuesView;
 use App\Application\ShowServices\ReadModel\ProblemsView;
 use App\Domain\Alerts;
 use App\Domain\Catalog;
@@ -14,6 +15,7 @@ use App\Infrastructure\Platform\PlatformCatalog;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresJournal;
 use App\Infrastructure\Postgres\PostgresProblems;
+use App\Infrastructure\RabbitMq\RabbitMqQueues;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -80,6 +82,12 @@ return [
             $c->get(Environment::class)->variable('CONNECTIONS_URL') ?? 'http://connections:8080',
         ),
         $c->get(ClockInterface::class),
+    ),
+
+    // how busy the message broker's queues are, from the numbers RabbitMQ measures
+    QueuesView::class => static fn (Container $c): QueuesView => new RabbitMqQueues(
+        HttpClient::create(),
+        $c->get(Environment::class)->variable('MESSAGE_BROKER_METRICS_URL') ?? 'http://message-broker:15692',
     ),
 
     // the running services and what they listen to (personal-hub's var/catalog/, mounted read-only)
